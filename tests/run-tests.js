@@ -52,7 +52,21 @@ function requestJson(baseUrl, method, urlPath, body) {
 }
 
 function testAssetAndLinkIntegrity() {
-  const publicDir = path.join(__dirname, '..', 'public');
+  const rootDir = path.join(__dirname, '..');
+  const publicDir = path.join(rootDir, 'public');
+
+  // Verify root index.html references resolve relative to project root
+  const rootIndexContent = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+  assert(!rootIndexContent.includes('\uFFFD'), 'root index.html must not contain replacement character U+FFFD');
+  const rootAttrRegex = /(?:href|src)="([^"]+)"/g;
+  let rootMatch;
+  while ((rootMatch = rootAttrRegex.exec(rootIndexContent)) !== null) {
+    const ref = rootMatch[1].trim();
+    if (!ref || ref === '#' || ref.startsWith('http://') || ref.startsWith('https://')) continue;
+    const resolved = path.resolve(rootDir, decodeURIComponent(ref));
+    assert(fs.existsSync(resolved), `Broken local reference "${ref}" in root index.html (resolved: ${resolved})`);
+  }
+
   const htmlFiles = fs
     .readdirSync(publicDir)
     .filter((f) => f.endsWith('.html') && f !== 'Contact.html');
@@ -80,7 +94,7 @@ function testAssetAndLinkIntegrity() {
       ) {
         continue;
       }
-      const resolved = path.join(publicDir, decodeURIComponent(ref));
+      const resolved = path.resolve(publicDir, decodeURIComponent(ref));
       assert(
         fs.existsSync(resolved),
         `Broken local reference "${ref}" in public/${file} (resolved: ${resolved})`
@@ -161,9 +175,13 @@ async function testHttpAndMockDbFlows() {
   const baseUrl = `http://127.0.0.1:${port}`;
 
   try {
-    // 1. Static pages & compatibility routes
+    // 1. Static pages & compatibility routes (both / and /public mounts)
     const pagesToCheck = [
       '/',
+      '/index.html',
+      '/public/styles/style.css',
+      '/public/scripts/login.js',
+      '/public/Main%20Page.html',
       '/Main%20Page.html',
       '/Farmer.html',
       '/link%20fam%20to%20buy.html',
@@ -177,14 +195,19 @@ async function testHttpAndMockDbFlows() {
       '/crop%20predication.html',
       '/Contact.html',
       '/Contact.css',
+      '/public/Contact.css',
       '/styles/style.css',
       '/assets/mirchi.png',
+      '/public/assets/mirchi.png',
       '/default-profile.png',
     ];
     for (const p of pagesToCheck) {
       const res = await requestJson(baseUrl, 'GET', p);
       assert.strictEqual(res.status, 200, `Expected 200 for ${p}, got ${res.status}`);
     }
+    const legacyIndexRedirect = await requestJson(baseUrl, 'GET', '/public/index.html');
+    assert.strictEqual(legacyIndexRedirect.status, 302);
+    assert.strictEqual(legacyIndexRedirect.headers.location, '/index.html');
 
     // 2. Health & Supabase readiness
     const health = await requestJson(baseUrl, 'GET', '/api/health');

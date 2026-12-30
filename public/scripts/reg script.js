@@ -75,7 +75,7 @@ function processRegistration(userData, role) {
 
     // Redirect to login page after successful registration
     setTimeout(() => {
-        window.location.href = 'index.html';
+        window.location.href = '../index.html';
     }, 1000);
 }
 }

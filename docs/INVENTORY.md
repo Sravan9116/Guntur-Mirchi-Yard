@@ -2,21 +2,21 @@
 
 ## 1. Entry Points & Runtime
 - **Primary Full-Stack Server (`package.json` `main` / `npm start`)**: `src/app.js`
-  - Serves organized static frontend from `public/` on `http://localhost:3001` (or `process.env.PORT`).
+  - Serves root `index.html` on `/` and `/index.html`, and serves organized frontend assets/pages from `public/` on both `/public` and `/`.
   - Mounts REST API under `/api/users` (`src/route/userRoutes.js`) and `/api` (`src/route/mirchiRoutes.js`).
   - `ngrok` tunnel is strictly opt-in (`ENABLE_NGROK=true`).
-- **Static-Only Server (`npm run start:static`)**: `server.js` (serves `public/` on port `3001`).
+- **Static-Only Server (`npm run start:static`)**: `server.js` (serves root `index.html` and `public/` on port `3001`).
 - **Test Runner (`npm test`)**: `tests/run-tests.js` (non-destructive local & mock verification suite).
 
 ---
 
-## 2. Frontend Pages (`public/*.html`)
+## 2. Frontend Pages (`index.html` & `public/*.html`)
 | Page | Purpose | Stylesheet | Scripts | Links / Flow |
 |---|---|---|---|---|
-| `public/index.html` | Primary Login page | `styles/style.css` | `scripts/login.js` | Links to `Forgot password.html`, `Register Form.html`, `Main Page.html`, `about us.html`, `Contact.html`; posts to `/api/users/login` |
+| `index.html` *(project root)* | Primary Login page | `public/styles/style.css` | `public/scripts/login.js` | Links to `public/Forgot password.html`, `public/Register Form.html`, `public/Main Page.html`, `public/about us.html`, `public/Contact.html`; posts to `/api/users/login` |
 | `public/Main Page.html` | Main Yard Portal (Weather, Govt Mirchi Prices, Profile menu, Chatbot, Ads, Yard Video) | `styles/Style-1.css` | `scripts/script.js` *(unaltered)* | Sidebar links to `Dashboard.html`, `Profile.html`, `Farmer.html`, `Buyer.html`, `Company.html`, `GOVT.html`, `History.html`, `Settings.html`; navbar links |
-| `public/Register Form.html` | User Registration (Farmer/Buyer/Company/Govt + OTP UI + Profile picture) | `styles/reg style.css` | `scripts/reg script.js` + inline script | Posts to `/api/users/register`; links to `index.html`, sidebar & navbar pages |
-| `public/Forgot password.html` | 3-step Password Reset | `styles/FP.css` | `scripts/FP.js` | Calls `/api/users/check-user` and `/api/users/reset-password`; redirects to `index.html` |
+| `public/Register Form.html` | User Registration (Farmer/Buyer/Company/Govt + OTP UI + Profile picture) | `styles/reg style.css` | `scripts/reg script.js` + inline script | Posts to `/api/users/register`; links/redirects to `../index.html`, sidebar & navbar pages |
+| `public/Forgot password.html` | 3-step Password Reset | `styles/FP.css` | `scripts/FP.js` | Calls `/api/users/check-user` and `/api/users/reset-password`; redirects to `../index.html` |
 | `public/Farmer.html` | Farmer verification & crop selection | `styles/com style.css` | `scripts/Farm script.js` | Calls `/api/users/check-user`; saves `currentFarmerID` & `mirchiType_<userid>` to `localStorage`; redirects to `link fam to buy.html` |
 | `public/link fam to buy.html` | Buyer/Shop selector table for Farmer | `styles/fam buy link style.css` | inline script | Saves `selectedShop` to `localStorage`; redirects to `read weight.html` |
 | `public/read weight.html` | Weighing & pricing readout | `styles/Weight farmer1.css` | inline script | Reads `selectedShop`, `mirchiType_<userid>`, `currentWeight`, `currentTotalPrice`; links to `Weight farmer.html` & `link fam to buy.html` |
@@ -27,7 +27,7 @@
 | `public/price update.html` | Admin Mirchi Price Update | `styles/price update.css` | `scripts/price script.js` | Updates `localStorage.prices` for varieties |
 | `public/Price Main.html` | Live Price Machine Display | inline CSS | inline script | Polls `GET /api/price` |
 | `public/crop predication.html` | Weather-based Mirchi crop yield prediction | `styles/Crop.css` | inline script | Reads `sessionStorage.weatherData` |
-| `public/Dashboard.html` | User Dashboard | `styles/Dashboard style.css` | `scripts/Dashboard script.js` | Links to `Profile.html`, `Settings.html`, `index.html` |
+| `public/Dashboard.html` | User Dashboard | `styles/Dashboard style.css` | `scripts/Dashboard script.js` | Links to `Profile.html`, `Settings.html`, `../index.html` |
 | `public/Profile.html` | User Profile form & viewer | `styles/Profile style.css` | `scripts/Profile script.js` | Stores/displays `localStorage.userProfile` |
 | `public/Settings.html` | Account, Security, Notification, Theme Settings | `styles/settings.css` | `scripts/settings.js` | Theme/font/preferences controller |
 | `public/History.html` | Transaction History (with search & filters) | `styles/History.css` | inline script | Filterable transaction table |

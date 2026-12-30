@@ -110,7 +110,7 @@ if (logoutButton) {
     alert('You have logged out successfully!');
 
     // Redirect to login page
-    window.location.href = 'index.html';
+    window.location.href = '../index.html';
   });
 }
 

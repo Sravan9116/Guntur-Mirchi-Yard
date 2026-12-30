@@ -70,7 +70,7 @@ async function resetPassword() {
             alert("Password Reset Successfully!" + mockSuffix + " You can now log in.");
             localStorage.removeItem("otp"); // Clear OTP
             localStorage.removeItem("username"); // Clear stored username
-            window.location.href = "index.html"; // Redirect to login page
+            window.location.href = "../index.html"; // Redirect to login page
         } else {
             document.getElementById("message").innerText = data.message;
         }

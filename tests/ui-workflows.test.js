@@ -4,7 +4,8 @@ const path = require('path');
 const vm = require('vm');
 const http = require('http');
 
-const publicDir = path.join(__dirname, '..', 'public');
+const rootDir = path.join(__dirname, '..');
+const publicDir = path.join(rootDir, 'public');
 
 function createStorage() {
   const map = new Map();
@@ -356,9 +357,10 @@ function createFetch(baseUrl) {
 function loadPageIntoContext(
   htmlFile,
   baseUrl,
-  { localStorage, sessionStorage, navigator = {}, confirmResult = true, skipScripts = [] }
+  { localStorage, sessionStorage, navigator = {}, confirmResult = true, skipScripts = [], fromRoot = false }
 ) {
-  const html = fs.readFileSync(path.join(publicDir, htmlFile), 'utf8');
+  const baseDir = fromRoot ? rootDir : publicDir;
+  const html = fs.readFileSync(path.join(baseDir, htmlFile), 'utf8');
   const document = buildDomFromHtml(html);
   const alerts = [];
   const navigations = [];
@@ -434,7 +436,7 @@ function loadPageIntoContext(
   for (const s of extractScriptsFromHtml(html)) {
     if (s.type === 'src') {
       if (skipScripts.some((sk) => s.src.includes(sk))) continue;
-      const scriptPath = path.join(publicDir, s.src);
+      const scriptPath = path.resolve(baseDir, s.src);
       const code = fs.readFileSync(scriptPath, 'utf8');
       vm.runInContext(code, sandbox, { filename: s.src });
     } else {
@@ -489,12 +491,16 @@ async function runUiWorkflowTests(baseUrl, userRepository) {
     `Registration should succeed, got alert: ${regOkAlert}`
   );
   assert(regOkAlert.includes('MOCK DB MODE'), 'Registration alert must indicate mock DB mode');
-  assert.strictEqual(regPage.navigations[0], 'index.html');
+  assert.strictEqual(regPage.navigations[0], '../index.html');
   const farmerUserId = localStorage.getItem('userId');
   assert(Number(farmerUserId) >= 100000);
 
-  // 2. Login UI (negative + positive)
-  const loginPage = loadPageIntoContext('index.html', baseUrl, { localStorage, sessionStorage });
+  // 2. Login UI (from root index.html: negative + positive)
+  const loginPage = loadPageIntoContext('index.html', baseUrl, {
+    localStorage,
+    sessionStorage,
+    fromRoot: true,
+  });
   loginPage.document.getElementById('username').value = 'suresh_farmer';
   loginPage.document.getElementById('password').value = 'WrongPass';
   await loginPage.document.getElementById('LoginForm').trigger('submit');
@@ -507,7 +513,7 @@ async function runUiWorkflowTests(baseUrl, userRepository) {
   assert(loginAlert.includes('Login successful'), 'Valid login should succeed');
   assert(loginAlert.includes('MOCK DB MODE'), 'Login alert must indicate mock DB mode');
   assert(localStorage.getItem('authToken'), 'authToken must be stored');
-  assert.strictEqual(loginPage.navigations[0], 'Main Page.html');
+  assert.strictEqual(loginPage.navigations[0], 'public/Main Page.html');
 
   // 3. Forgot Password UI (negative + positive)
   const fpPage = loadPageIntoContext('Forgot password.html', baseUrl, {
@@ -540,7 +546,7 @@ async function runUiWorkflowTests(baseUrl, userRepository) {
   fpPage.document.getElementById('confirmPassword').value = 'Updated@2026';
   await fpPage.sandbox.resetPassword();
   assert(fpPage.alerts.pop().includes('Password Reset Successfully!'));
-  assert.strictEqual(fpPage.navigations[0], 'index.html');
+  assert.strictEqual(fpPage.navigations[0], '../index.html');
 
   // 4. Dashboard & Logout UI
   const dashPage = loadPageIntoContext('Dashboard.html', baseUrl, { localStorage, sessionStorage });
@@ -550,7 +556,7 @@ async function runUiWorkflowTests(baseUrl, userRepository) {
   await dashPage.document.getElementById('logout-button').trigger('click');
   assert.strictEqual(localStorage.getItem('authToken'), null);
   assert.strictEqual(localStorage.getItem('userDetails'), null);
-  assert.strictEqual(dashPage.navigations[2], 'index.html');
+  assert.strictEqual(dashPage.navigations[2], '../index.html');
 
   // 5. Profile UI
   const profPage = loadPageIntoContext('Profile.html', baseUrl, { localStorage, sessionStorage });

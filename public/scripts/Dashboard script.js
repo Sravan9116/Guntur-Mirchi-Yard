@@ -34,7 +34,7 @@ logoutButton.addEventListener('click', () => {
   alert('You have logged out successfully!');
 
   // Redirect to login page
-  window.location.href = 'index.html'; // Update with your actual login page URL
+  window.location.href = '../index.html'; // Update with your actual login page URL
 });
 
 // Redirect to profile

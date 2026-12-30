@@ -11,26 +11,33 @@ const mirchiRoutes = require('./route/mirchiRoutes');
 const { getSupabaseReadiness } = require('./config/supabase');
 
 const app = express();
-const publicDir = path.join(__dirname, '..', 'public');
+const rootDir = path.join(__dirname, '..');
+const publicDir = path.join(rootDir, 'public');
 
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Static assets and organized HTML pages
+// Redirect legacy /public/index.html requests to root /index.html
+app.get('/public/index.html', (req, res) => {
+  res.redirect('/index.html');
+});
+
+// Serve organized frontend under both /public (matches root index.html relative paths) and /
+app.use('/public', express.static(publicDir));
 app.use(express.static(publicDir));
 
 // Compatibility routes for files kept untouched (such as Contact.html or legacy script paths)
-app.get('/Contact.css', (req, res) => {
+app.get(['/Contact.css', '/public/Contact.css'], (req, res) => {
   res.sendFile(path.join(publicDir, 'styles', 'Contact.css'));
 });
-app.get('/h-7.jpg', (req, res) => {
+app.get(['/h-7.jpg', '/public/h-7.jpg'], (req, res) => {
   res.sendFile(path.join(publicDir, 'assets', 'h-7.jpg'));
 });
-app.get('/iht.jpg', (req, res) => {
+app.get(['/iht.jpg', '/public/iht.jpg'], (req, res) => {
   res.sendFile(path.join(publicDir, 'assets', 'iht.jpg'));
 });
-app.get('/default-profile.png', (req, res) => {
+app.get(['/default-profile.png', '/public/default-profile.png'], (req, res) => {
   res.sendFile(path.join(publicDir, 'assets', 'mirchi.png'));
 });
 
@@ -38,9 +45,9 @@ app.get('/default-profile.png', (req, res) => {
 app.use('/api/users', userRoutes);
 app.use('/api', mirchiRoutes);
 
-// Root route serves login entry page
-app.get('/', (req, res) => {
-  res.sendFile(path.join(publicDir, 'index.html'));
+// Root login entry page (located at project root index.html)
+app.get(['/', '/index.html'], (req, res) => {
+  res.sendFile(path.join(rootDir, 'index.html'));
 });
 
 async function startServer(portOverride) {

@@ -35,7 +35,7 @@ document.getElementById('LoginForm').addEventListener('submit', async function (
             localStorage.setItem('authToken', result.token);
 
             console.log("Stored user details:", localStorage.getItem("userDetails")); // Debug
-            window.location.href = 'Main Page.html';
+            window.location.href = 'public/Main Page.html';
         } else {
             alert('Error: ' + (result.message || "Login failed"));
         }
