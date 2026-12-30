@@ -1,10 +1,12 @@
-require('dotenv').config();
+if (process.env.SKIP_DOTENV !== 'true' && process.env.NODE_ENV !== 'test') {
+  require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
+}
 const cloudinary = require('cloudinary').v2;
 
 cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
 });
 
 module.exports = cloudinary;

@@ -1,9 +1,31 @@
 const { Sequelize } = require('sequelize');
+const { getSupabaseConfig } = require('./supabase');
 
-// Setup database connection using Sequelize
-const sequelize = new Sequelize(process.env.DB_URL, {
-  dialect: 'mysql', // Assuming you're using MySQL, adjust if using PostgreSQL or others
-  logging: false,   // Disable SQL logging
-});
+const config = getSupabaseConfig();
 
-module.exports = sequelize;
+let sequelize = null;
+
+if (config.effectiveMode === 'supabase' && config.dbUrl) {
+  sequelize = new Sequelize(config.dbUrl, {
+    dialect: 'postgres',
+    logging: false,
+    dialectOptions: config.sslEnabled
+      ? {
+          ssl: {
+            require: true,
+            rejectUnauthorized: false,
+          },
+        }
+      : {},
+  });
+}
+
+function isMockMode() {
+  return sequelize === null;
+}
+
+module.exports = {
+  sequelize,
+  isMockMode,
+  getSupabaseConfig,
+};

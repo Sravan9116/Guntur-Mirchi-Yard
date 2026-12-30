@@ -1,86 +1,169 @@
-const User = require('../models/UserModel'); // Import the Sequelize model
+const User = require('../models/UserModel');
 
-// Function to get user by userId
+// Non-destructive in-memory store used only when DB_MODE=mock or DB is unconfigured.
+const mockUsers = [];
+let nextMockId = 1;
+
+function stripPassword(record) {
+  if (!record) return null;
+  const raw = record.dataValues ? { ...record.dataValues } : { ...record };
+  delete raw.password;
+  return raw;
+}
+
+function isUsingMockStore() {
+  return Boolean(User && User.isMockModel);
+}
+
+function resetMockUsers(seedUsers = []) {
+  mockUsers.length = 0;
+  nextMockId = 1;
+  for (const user of seedUsers) {
+    mockUsers.push({
+      id: nextMockId++,
+      profile_pic: null,
+      phone_code: null,
+      user_type: null,
+      ...user,
+    });
+  }
+}
+
 const getUserByUserId = async (userid) => {
   const userIdNum = Number(userid);
-  if (isNaN(userIdNum)) {
-    console.error('Invalid userid:', userid); // Debugging log
+  if (Number.isNaN(userIdNum)) {
     return null;
   }
-  return await User.findOne({ where: { userid: userIdNum } });
+  if (isUsingMockStore()) {
+    return mockUsers.find((u) => Number(u.userid) === userIdNum) || null;
+  }
+  return User.findOne({ where: { userid: userIdNum } });
 };
 
-
-// Repository function to create a new user
 const createUser = async (userData) => {
-  try {
-    console.log('Received userData:', userData); // Log the input data (remove in production)
-
-    // Ensure unique `userId`
-    let isUnique = false;
-    while (!isUnique) {
-      // Check if the `userid` already exists in the database
-      const existingUser = await getUserByUserId(userData.userid);
-      if (!existingUser) {
-        isUnique = true; // UserId is unique, proceed to create user
-      } else {
-        // Regenerate a new numeric `userId` if it already exists
-        userData.userid = Math.floor(100000 + Math.random() * 900000);
-      }
-    }
-
-    // Create the user in the database
-    const user = await User.create(userData);
-    console.log('User created successfully:', user); // Log the output (remove in production)
-
-    // Remove sensitive data (password) before returning
-    const { password, ...userWithoutPassword } = user.dataValues;
-    return userWithoutPassword;
-  } catch (error) {
-    console.error('Error saving user to the database:', error); // Log the exact error
-    throw new Error('Error saving user to the database');
+  let userid = Number(userData.userid) || Math.floor(100000 + Math.random() * 900000);
+  while (await getUserByUserId(userid)) {
+    userid = Math.floor(100000 + Math.random() * 900000);
   }
+  const payload = { ...userData, userid };
+
+  if (isUsingMockStore()) {
+    const created = {
+      id: nextMockId++,
+      profile_pic: null,
+      phone_code: null,
+      user_type: null,
+      ...payload,
+    };
+    mockUsers.push(created);
+    return stripPassword(created);
+  }
+
+  const user = await User.create(payload);
+  return stripPassword(user);
 };
 
-// Repository function to get a user by ID
 const getUserById = async (userId) => {
-  try {
-    const user = await User.findOne({
-      where: { id: userId }, // Assuming `id` is the primary key
-    });
+  const numericId = Number(userId);
+  if (Number.isNaN(numericId)) return null;
 
-    // Remove sensitive data before returning
-    if (user) {
-      const { password, ...userWithoutPassword } = user.dataValues;
-      return userWithoutPassword;
-    }
-    return null; // Return null if no user found
-  } catch (error) {
-    console.error('Error fetching user from the database:', error);
-    throw new Error('Error fetching user from the database');
+  if (isUsingMockStore()) {
+    const found =
+      mockUsers.find((u) => Number(u.id) === numericId) ||
+      mockUsers.find((u) => Number(u.userid) === numericId) ||
+      null;
+    return stripPassword(found);
   }
+
+  const user = await User.findOne({ where: { id: numericId } });
+  return stripPassword(user);
 };
 
-// profile pic selecting
+const getUserByUsername = async (username) => {
+  if (!username) return null;
+  if (isUsingMockStore()) {
+    return mockUsers.find((u) => u.username === username) || null;
+  }
+  return User.findOne({ where: { username } });
+};
+
+const findUserByUserIdAndPhone = async (userid, phone) => {
+  const userIdNum = Number(userid);
+  if (Number.isNaN(userIdNum) || !phone) return null;
+
+  if (isUsingMockStore()) {
+    const found = mockUsers.find(
+      (u) => Number(u.userid) === userIdNum && String(u.phone) === String(phone)
+    );
+    return stripPassword(found);
+  }
+
+  const user = await User.findOne({ where: { userid: userIdNum, phone: String(phone) } });
+  return stripPassword(user);
+};
+
+const findUserByUsernameAndPhone = async (username, phone) => {
+  if (!username || !phone) return null;
+
+  if (isUsingMockStore()) {
+    const found = mockUsers.find(
+      (u) => u.username === username && String(u.phone) === String(phone)
+    );
+    return stripPassword(found);
+  }
+
+  const user = await User.findOne({ where: { username, phone: String(phone) } });
+  return stripPassword(user);
+};
+
+const updateUserPasswordByUsername = async (username, hashedPassword) => {
+  if (!username) return false;
+  if (isUsingMockStore()) {
+    const found = mockUsers.find((u) => u.username === username);
+    if (!found) return false;
+    found.password = hashedPassword;
+    return true;
+  }
+  const [updatedCount] = await User.update(
+    { password: hashedPassword },
+    { where: { username } }
+  );
+  return updatedCount > 0;
+};
 
 const updateUserProfilePic = async (userId, profilePicUrl) => {
-  return await User.update({ profile_pic: profilePicUrl }, { where: { id: userId } });
-};
-
-// Repository function to get a user by username
-const getUserByUsername = async (username) => {
-  try {
-    const user = await User.findOne({
-      where: { username },
-    });
-    if (user) {
-      console.log('Fetched User from Database:', user); // Log the full user object
-      return user; // Return the full user object (including password)
-    }
-  } catch (error) {
-    console.error('Error fetching user by username from the database:', error);
-    throw new Error('Error fetching user by username from the database');
+  const numericId = Number(userId);
+  if (Number.isNaN(numericId)) return false;
+  if (isUsingMockStore()) {
+    const found = mockUsers.find((u) => Number(u.id) === numericId);
+    if (!found) return false;
+    found.profile_pic = profilePicUrl;
+    return true;
   }
+  const [updatedCount] = await User.update(
+    { profile_pic: profilePicUrl },
+    { where: { id: numericId } }
+  );
+  return updatedCount > 0;
 };
 
-module.exports = { createUser, getUserById, getUserByUsername, getUserByUserId, updateUserProfilePic  };
+const getAllUsers = async () => {
+  if (isUsingMockStore()) {
+    return mockUsers.map((u) => ({ ...u }));
+  }
+  return User.findAll();
+};
+
+module.exports = {
+  isUsingMockStore,
+  resetMockUsers,
+  createUser,
+  getUserById,
+  getUserByUsername,
+  getUserByUserId,
+  findUserByUserIdAndPhone,
+  findUserByUsernameAndPhone,
+  updateUserPasswordByUsername,
+  updateUserProfilePic,
+  getAllUsers,
+};

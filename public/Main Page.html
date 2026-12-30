@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="Style-1.css">
+    <link rel="stylesheet" href="styles/Style-1.css">
     <link href="https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
     <link rel="icon" href="assets/mirchi.ico" type="image/x-icon">
     <link rel="icon" href="assets/mirchi.png" type="image/png">
@@ -13,17 +13,17 @@
         {
           "@context": "https://schema.org",
           "@type": "Organization",
-          "url": "http://localhost/SIH_2024_website/index.html",
-          "logo": "http://localhost/SIH_2024_website/assets/mirchi.png"
+          "url": "/index.html",
+          "logo": "/assets/mirchi.png"
         }
         </script>
-        
+
     <title>Guntur Mirchi Yard</title>
 </head>
 
 <body>
     <!-- Sidebar Navigation -->
-    <nav class="sidebar">
+    <nav class="sidebar" aria-label="Sidebar Navigation">
         <div class="logo-menu">
             <h2 class="logo">Guntur Mirchi Yard</h2>
             <i class='bx bx-menu toggle-btn'></i>
@@ -67,7 +67,7 @@
                 </a>
             </li>
             <li class="list-item">
-                <a href="#">
+                <a href="History.html">
                     <i class='bx bx-history'></i>
                     <span class="link-name">History</span>
                 </a>
@@ -82,7 +82,7 @@
     </nav>
 
     <!-- Navbar -->
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Main Navigation">
         <ul>
             <li><a href="Main Page.html">Home</a></li>
             <li><a href="about us.html">About</a></li>
@@ -99,7 +99,7 @@
             <button class="Weather" id="getWeather">Get Weather</button>
         </div>
         <div class="weather-result">
-            <h2 id="cityName"></h2>
+            <h2 id="cityName" aria-live="polite"> Crop Predication</h2>
             <p id="temperature"></p>
             <p id="description"></p>
         </div>
@@ -117,26 +117,30 @@
         </ul>
     </div>
 
-<!-- Profile Section -->
-<div class="profile">
-    <img id="profilePicture" src="default-profile.png" alt="Profile Picture" width="100" height="100">
-    <div class="dropdown hidden" id="dropdown">
-        <div class="profile-info">
-            <p class="profile-name" id="dropdownName">User Name: Loading...</p>
-            <p class="profile-userId" id="dropdownuserId">User ID: Loading...</p>
+    <!-- Profile Section -->
+    <div class="profile">
+        <img id="profilePicture" src="assets/mirchi.png" alt="Profile" />
+        <div class="dropdown hidden" id="dropdown">
+            <div class="profile-info">
+                <p class="profile-name" id="dropdownName">User Name: Loading...</p>
+                <p class="profile-userId" id="dropdownUserId">User ID: Loading...</p>
+            </div>
+            <hr>
+            <button class="dropdown-btn" onclick="manageAccount()">Manage Account</button>
+            <button class="dropdown-btn" onclick="logOut()">Log Out</button>
         </div>
-        <hr>
-        <button class="dropdown-btn" onclick="manageAccount()">Manage Account</button>
-        <button class="dropdown-btn" onclick="logOut()">Log Out</button>
     </div>
-</div>
+
 
 
 
     <!-- Chatbot Section -->
     <div class="chatbot-logo" id="chatbot-logo">
-        <img src="chatbot.png" alt="Chatbot Icon" />                            
+        <img src="assets/chatbot.png" alt="Chatbot Icon" />
     </div>
+
+    <div id="chatbot-bubble" class="chatbot-bubble">Hi! How can I assist you?</div>
+
 
     <div class="chatbot hidden" id="chatbot">
         <div class="chatbot-header">
@@ -153,13 +157,31 @@
     <!-- Scrolling Ad at Bottom -->
     <div class="scroll-ad" id="scroll-ad">
         <div class="scroll-content" id="scroll-content">
-            <span>🌶️ నేటి మోస్ట్ డిమాండ్: గుంటూరు మిర్చి  🌶️</span>
+            <span>🌶️ నేటి మోస్ట్ డిమాండ్: గుంటూరు మిర్చి 🌶️</span>
             <span>🔥అత్యధిక ధరలు మిర్చి: క్వింటాల్‌కు ₹22,000 🔥</span>
-            <span>✨  ప్రత్యేక ఆఫర్: బల్క్ డిస్కౌంట్లు అందుబాటులో ఉన్నాయి! ✨</span>
+            <span>✨ ప్రత్యేక ఆఫర్: బల్క్ డిస్కౌంట్లు అందుబాటులో ఉన్నాయి! ✨</span>
         </div>
     </div>
 
-    <script src="script.js"></script>
+    <div class="ads">
+        <h2>Farmer Ads - Pesticides & Equipment</h2>
+        <div class="ad-container">
+            <div class="ad"><img src="assets/h-7.jpg" alt="Ad 1"></div>
+            <div class="ad"><img src="assets/h-7.jpg" alt="Ad 2"></div>
+            <div class="ad"><img src="assets/h-7.jpg" alt="Ad 3"></div>
+            <div class="ad"><img src="assets/h-7.jpg" alt="Ad 4"></div>
+        </div>
+    </div>
+
+    <div class="gov-video">
+        <h2>Government Info & Video</h2>
+        <video autoplay muted loop playsinline>
+            <source src="assets/mirchiyard.mp4" type="video/mp4">
+            Your browser does not support the video tag.
+        </video>
+    </div>
+
+    <script src="scripts/script.js"></script>
 </body>
 
 </html>

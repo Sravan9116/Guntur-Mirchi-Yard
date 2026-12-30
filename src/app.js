@@ -1,46 +1,72 @@
-require('dotenv').config({ path: __dirname + '/../.env' });
-console.log('JWT Secret:', process.env.JWT_SECRET);
-const cloudinary = require('./cloudinary'); 
-console.log("Cloudinary Config:", cloudinary.config());
+const path = require('path');
 
+if (process.env.SKIP_DOTENV !== 'true' && process.env.NODE_ENV !== 'test') {
+  require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+}
 
 const express = require('express');
 const cors = require('cors');
-const userRoutes = require('./route/userRoutes'); // Ensure correct path and filename
-const path = require('path');
-const ngrok = require('ngrok');
-const bodyParser = require("body-parser");
+const userRoutes = require('./route/userRoutes');
+const mirchiRoutes = require('./route/mirchiRoutes');
+const { getSupabaseReadiness } = require('./config/supabase');
 
 const app = express();
+const publicDir = path.join(__dirname, '..', 'public');
 
-// Add CORS middleware
 app.use(cors());
-
-// Serve static files from the 'public' directory
-app.use(express.static('public'));
-
-// Middleware to parse JSON bodies
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-// Use routes with a proper API base path
-app.use('/api/users', userRoutes); // API base path for user-related routes
+// Static assets and organized HTML pages
+app.use(express.static(publicDir));
 
-// Route to serve the index.html file
+// Compatibility routes for files kept untouched (such as Contact.html or legacy script paths)
+app.get('/Contact.css', (req, res) => {
+  res.sendFile(path.join(publicDir, 'styles', 'Contact.css'));
+});
+app.get('/h-7.jpg', (req, res) => {
+  res.sendFile(path.join(publicDir, 'assets', 'h-7.jpg'));
+});
+app.get('/iht.jpg', (req, res) => {
+  res.sendFile(path.join(publicDir, 'assets', 'iht.jpg'));
+});
+app.get('/default-profile.png', (req, res) => {
+  res.sendFile(path.join(publicDir, 'assets', 'mirchi.png'));
+});
+
+// API routes
+app.use('/api/users', userRoutes);
+app.use('/api', mirchiRoutes);
+
+// Root route serves login entry page
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'index.html'));
+  res.sendFile(path.join(publicDir, 'index.html'));
 });
 
+async function startServer(portOverride) {
+  const port = portOverride || process.env.PORT || 3001;
+  return new Promise((resolve) => {
+    const server = app.listen(port, async () => {
+      const readiness = getSupabaseReadiness();
+      console.log(`Server is running on http://localhost:${port} (dbMode=${readiness.mode})`);
 
-const port = process.env.PORT || 3001; // Use port from .env or fallback to 3001
+      if (process.env.ENABLE_NGROK === 'true') {
+        try {
+          const ngrok = require('ngrok');
+          const url = await ngrok.connect(port);
+          console.log(`Your server is publicly accessible at ${url}`);
+        } catch (error) {
+          console.error('Error connecting ngrok:', error.message);
+        }
+      }
+      resolve(server);
+    });
+  });
+}
 
-// Start the server and integrate ngrok
-app.listen(port, async () => {
-  console.log(`Server is running on http://localhost:${port}`);
+if (require.main === module) {
+  startServer();
+}
 
-  try {
-    const url = await ngrok.connect(port);  // This will connect your local server to ngrok
-    console.log(`Your server is publicly accessible at ${url}`);
-  } catch (error) {
-    console.error('Error connecting ngrok:', error);
-  }
-});
+module.exports = app;
+module.exports.startServer = startServer;

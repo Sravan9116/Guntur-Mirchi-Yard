@@ -1,118 +1,127 @@
-const userRepository = require('../repositories/UserRepository'); // Import the repository
-const bcrypt = require('bcrypt'); // For password hashing
-const jwt = require('jsonwebtoken'); // For token generation
+// Compatibility shim for Node.js 25+ where SlowBuffer was removed (needed by jsonwebtoken -> buffer-equal-constant-time)
+const bufferModule = require('buffer');
+if (!bufferModule.SlowBuffer) {
+  bufferModule.SlowBuffer = bufferModule.Buffer;
+}
 
-// Service function to create a new user
+const bcrypt = require('bcrypt');
+const jwt = require('jsonwebtoken');
+const userRepository = require('../repositories/UserRepository');
+
+function createAppError(message, statusCode) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
+function getJwtSecret() {
+  if (process.env.JWT_SECRET && process.env.JWT_SECRET.trim()) {
+    return process.env.JWT_SECRET.trim();
+  }
+  const nodeEnv = (process.env.NODE_ENV || '').trim().toLowerCase();
+  if (nodeEnv !== 'production' && (userRepository.isUsingMockStore() || nodeEnv === 'test')) {
+    return 'local-mock-jwt-secret-change-in-env';
+  }
+  throw createAppError('Server JWT_SECRET is not configured in environment variables.', 500);
+}
+
 const createUser = async (userData) => {
-  try {
-    // Check if the username already exists
-    const existingUser = await userRepository.getUserByUsername(userData.username);
-    if (existingUser) {
-      throw new Error('Username already exists, please choose a different one');
-    }
-
-    // Generate a unique numeric `userid`
-    let userid = Math.floor(100000 + Math.random() * 900000);
-    let userWithSameId = await userRepository.getUserByUserId(userid);
-    while (userWithSameId) {
-      userid = Math.floor(100000 + Math.random() * 900000);
-      userWithSameId = await userRepository.getUserByUserId(userid);
-    }
-
-    // Assign the validated `userid` to userData
-    userData.userid = userid;
-
-    // Hash the password
-    const hashedPassword = await bcrypt.hash(userData.password, 10);
-    userData.password = hashedPassword;
-
-
-
-    // Save user in the database
-    const newUser = await userRepository.createUser(userData);
-    return newUser;
-  } catch (error) {
-    console.error(error);
-    throw new Error('Error creating user');
+  const existingUser = await userRepository.getUserByUsername(userData.username);
+  if (existingUser) {
+    throw createAppError('Username already exists, please choose a different one', 409);
   }
+
+  let userid = Math.floor(100000 + Math.random() * 900000);
+  let userWithSameId = await userRepository.getUserByUserId(userid);
+  while (userWithSameId) {
+    userid = Math.floor(100000 + Math.random() * 900000);
+    userWithSameId = await userRepository.getUserByUserId(userid);
+  }
+
+  const hashedPassword = await bcrypt.hash(userData.password, 10);
+  const newUser = await userRepository.createUser({
+    ...userData,
+    userid,
+    password: hashedPassword,
+  });
+
+  return newUser;
 };
 
-// Service function to login a user
 const loginUser = async (username, password) => {
-  try {
-    // Fetch the user by username
-    const user = await userRepository.getUserByUsername(username);
-    if (!user) {
-      throw new Error('Invalid username or password');
-    }
-
-    // Compare passwords
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
-      throw new Error('Invalid username or password');
-    }
-
-    // Destructure user object but include `profile_pic`
-    const { password: hashedPassword, ...userWithoutPassword } = user.dataValues;
-
-
-    // Generate a JWT token
-    const token = jwt.sign(
-      { id: user.id, username: user.username, profile_pic: userWithoutPassword.profile_pic },
-      process.env.JWT_SECRET,
-      { expiresIn: '1h' }
-    );
-
-    return { user: userWithoutPassword, token };
-  } catch (error) {
-    console.error(error);
-    throw new Error('Error logging in user');
+  const user = await userRepository.getUserByUsername(username);
+  if (!user) {
+    throw createAppError('Invalid username or password', 401);
   }
+
+  const storedHash = user.password;
+  const isPasswordValid = await bcrypt.compare(password, storedHash);
+  if (!isPasswordValid) {
+    throw createAppError('Invalid username or password', 401);
+  }
+
+  const rawUser = user.dataValues ? { ...user.dataValues } : { ...user };
+  delete rawUser.password;
+  const userPayload = {
+    ...rawUser,
+    profilePic: rawUser.profile_pic || null,
+  };
+
+  const token = jwt.sign(
+    {
+      id: userPayload.id,
+      userid: userPayload.userid,
+      username: userPayload.username,
+      profile_pic: userPayload.profile_pic || null,
+    },
+    getJwtSecret(),
+    { expiresIn: '1h' }
+  );
+
+  return { user: userPayload, token };
 };
 
-// Service function to get a user by ID
 const getUserById = async (userId) => {
-  try {
-    // Fetch user from DB
-    const user = await userRepository.getUserById(userId);
-    return user;
-  } catch (error) {
-    console.error(error);
-    throw new Error('Error fetching user');
-  }
+  return userRepository.getUserById(userId);
 };
 
-// Update user passwords to hashed values (for old users)
-const updatePasswords = async () => {
-  try {
-    const users = await userRepository.getAllUsers();
-    for (let user of users) {
-      if (user.password && user.password.length < 60) {
-        const hashedPassword = await bcrypt.hash(user.password, 10);
-        user.password = hashedPassword;
-        await userRepository.updateUserPassword(user.id, hashedPassword);
-        console.log(`Updated password for user: ${user.username}`);
-      }
-    }
-  } catch (error) {
-    console.error('Error updating passwords:', error);
+const checkUser = async ({ userid, username, phone }) => {
+  if (userid && phone) {
+    return userRepository.findUserByUserIdAndPhone(userid, phone);
   }
+  if (username && phone) {
+    return userRepository.findUserByUsernameAndPhone(username, phone);
+  }
+  return null;
+};
+
+const resetPassword = async (username, newPassword) => {
+  if (!username || !newPassword) {
+    throw createAppError('Username and new password are required.', 400);
+  }
+  const existingUser = await userRepository.getUserByUsername(username);
+  if (!existingUser) {
+    throw createAppError('User not found', 404);
+  }
+  const hashedPassword = await bcrypt.hash(newPassword, 10);
+  await userRepository.updateUserPasswordByUsername(username, hashedPassword);
+  return { success: true };
 };
 
 const updateUserProfilePic = async (userId, imageUrl) => {
-  try {
-      const user = await userRepository.getUserById(userId);
-      if (!user) {
-          throw new Error('User not found');
-      }
-
-      await userRepository.updateUser(userId, { profile_pic: imageUrl });
-      return { success: true, profile_pic: imageUrl };
-  } catch (error) {
-      console.error('Error updating profile picture:', error);
-      throw new Error('Failed to update profile picture');
+  const user = await userRepository.getUserById(userId);
+  if (!user) {
+    throw createAppError('User not found', 404);
   }
+  await userRepository.updateUserProfilePic(userId, imageUrl);
+  return { success: true, profile_pic: imageUrl };
 };
 
-
-module.exports = { createUser, loginUser, getUserById, updatePasswords, updateUserProfilePic };
+module.exports = {
+  createUser,
+  loginUser,
+  getUserById,
+  checkUser,
+  resetPassword,
+  updateUserProfilePic,
+};

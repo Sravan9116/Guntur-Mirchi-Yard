@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weighing & Pricing</title>
+    <link rel="stylesheet" href="styles/Weight farmer.css">
+</head>
+
+<body>
+
+    <div class="container">
+        <!-- Left-Side Shop Details & Pricing -->
+        <div class="details-container">
+            <h2>Weighing & Pricing</h2>
+            <div id="shopDetails"></div>
+            <p><strong>Mirchi Type:</strong> <span id="mirchiType"></span></p>
+            <p><strong>Rate per kg:</strong> ₹<span id="rate">0</span></p>
+            <p><strong>Total Price:</strong> ₹<span id="totalPrice">0</span></p>
+            <p id="scaleStatus" style="font-size:14px; color:#555;">Scale status: Idle (real device not connected)</p>
+            <button id="connectButton">Connect Weighing Machine</button>
+
+            <div class="mock-scale-box" style="margin-top:16px; padding-top:12px; border-top:1px solid #ddd;">
+                <p style="font-size:14px; margin-bottom:8px;"><strong>Mock Scale Mode (Offline / No Hardware):</strong></p>
+                <input type="number" id="mockWeightInput" step="0.1" min="0.1" value="25.5" placeholder="Enter mock kg" style="width:100%; padding:8px; margin-bottom:8px;">
+                <button type="button" id="mockWeightButton" style="padding:10px; width:100%; background:#2e7d32; color:#fff; border:none; border-radius:5px; cursor:pointer;">Simulate Weight (Mock)</button>
+            </div>
+
+            <div style="margin-top:12px; display:flex; justify-content:space-between; font-size:14px;">
+                <a href="read weight.html">View Display Page</a>
+                <a href="link fam to buy.html">Back to Shops</a>
+            </div>
+        </div>
+
+        <!-- Large Weight Display (Centered) -->
+        <div class="weight-display" id="weight">0</div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const mirchiRates = {
+                "teja": 200,
+                "guntur sannam": 250,
+                "byadgi": 180
+            };
+
+            const scaleStatusEl = document.getElementById("scaleStatus");
+
+            // Get the current Farmer ID
+            const userid = localStorage.getItem("currentFarmerID");
+
+            // Retrieve the mirchi type for the specific Farmer ID
+            const cropType = localStorage.getItem(`mirchiType_${userid}`) || "Unknown";
+            const normalizedCrop = cropType.trim().toLowerCase();
+            const ratePerKg = mirchiRates[normalizedCrop];
+
+            // Update the UI with the crop type and rate
+            document.getElementById("mirchiType").innerText = cropType;
+            document.getElementById("rate").innerText = ratePerKg !== undefined ? ratePerKg : "N/A";
+
+            // Shop Details
+            const shopData = JSON.parse(localStorage.getItem("selectedShop") || "null");
+            if (shopData) {
+                document.getElementById("shopDetails").innerHTML = `
+            <p><strong>Shop No:</strong> ${shopData.shopNo}</p>
+            <p><strong>Shop Name:</strong> ${shopData.name}</p>
+            <p><strong>Member Name:</strong> ${shopData.member}</p>
+            <p><strong>Phone:</strong> ${shopData.phone}</p>
+        `;
+            } else {
+                document.getElementById("shopDetails").innerHTML = "<p>No shop selected.</p>";
+            }
+
+            if (!("serial" in navigator)) {
+                scaleStatusEl.innerText = "Scale status: Web Serial API not available in this browser. Use Mock Scale Mode below.";
+            }
+
+            // Weighing Machine Connection (Preserved Web Serial API integration)
+            let port;
+            document.getElementById("connectButton").addEventListener("click", async () => {
+                if (!("serial" in navigator)) {
+                    scaleStatusEl.innerText = "Scale status: Web Serial unavailable. Use Chromium over localhost/HTTPS or Mock Scale Mode.";
+                    return;
+                }
+                try {
+                    scaleStatusEl.innerText = "Scale status: Requesting serial port...";
+                    port = await navigator.serial.requestPort();
+                    await port.open({ baudRate: 9600 });
+                    scaleStatusEl.innerText = "Scale status: Connected at 9600 baud (reading serial stream)";
+
+                    const reader = port.readable.getReader();
+                    while (true) {
+                        const { value, done } = await reader.read();
+                        if (done) {
+                            console.log("Serial disconnected");
+                            scaleStatusEl.innerText = "Scale status: Serial disconnected";
+                            break;
+                        }
+                        const weightText = new TextDecoder().decode(value).trim();
+                        const parsed = parseFloat(weightText);
+                        if (weightText !== "" && !isNaN(parsed) && parsed >= 0) {
+                            updatePrice(parsed, "serial");
+                        }
+                    }
+                } catch (error) {
+                    console.error("Error connecting to weighing machine:", error);
+                    scaleStatusEl.innerText = "Scale status: No hardware connected (" + (error.message || "cancelled") + ").";
+                }
+            });
+
+            document.getElementById("mockWeightButton").addEventListener("click", async () => {
+                const inputWeight = parseFloat(document.getElementById("mockWeightInput").value);
+                if (isNaN(inputWeight) || inputWeight <= 0) {
+                    alert("Please enter a valid positive mock weight in kg.");
+                    return;
+                }
+                try {
+                    const res = await fetch(`/api/scale/mock?weight=${encodeURIComponent(inputWeight)}&mirchiType=${encodeURIComponent(cropType)}`);
+                    if (res.ok) {
+                        const payload = await res.json();
+                        if (payload && payload.data) {
+                            updatePrice(payload.data.weightKg, "mock", payload.data.totalPrice);
+                            return;
+                        }
+                    }
+                } catch (_) {
+                    // Fallback to client-side calculation when opened statically without API server
+                }
+                updatePrice(inputWeight, "mock");
+            });
+
+            function updatePrice(weight, source, serverTotalPrice) {
+                const activeRate = ratePerKg || 0;
+                const totalPrice = serverTotalPrice !== undefined ? serverTotalPrice : Number((weight * activeRate).toFixed(2));
+
+                document.getElementById("weight").innerText = weight;
+                document.getElementById("totalPrice").innerText = totalPrice;
+
+                localStorage.setItem("currentWeight", String(weight));
+                localStorage.setItem("currentTotalPrice", String(totalPrice));
+                if (source === "mock") {
+                    scaleStatusEl.innerText = `Scale status: Simulated mock reading (${weight} kg) — not real hardware`;
+                }
+            }
+        });
+    </script>
+</body>
+
+</html>

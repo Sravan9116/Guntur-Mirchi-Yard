@@ -1,15 +1,15 @@
 const { DataTypes } = require('sequelize');
-const sequelize = require('../config/database'); // Adjust path as needed
+const { sequelize } = require('../config/db');
 
-const User = sequelize.define('User', {
+const userAttributes = {
   id: {
     type: DataTypes.INTEGER,
     primaryKey: true,
     autoIncrement: true,
   },
   userid: {
-    type: DataTypes.INTEGER,  // Ensure numeric `userId`
-    unique: true,  // Ensure uniqueness in DB
+    type: DataTypes.INTEGER,
+    unique: true,
     allowNull: false,
   },
   username: {
@@ -38,12 +38,19 @@ const User = sequelize.define('User', {
   },
   profile_pic: {
     type: DataTypes.STRING,
-    allowNull: true
-}
+    allowNull: true,
+  },
+};
 
-}, {
-  tableName: 'users', // Explicitly specify the table name
-  timestamps: false, // Disable createdAt and updatedAt
-});
+const User = sequelize
+  ? sequelize.define('User', userAttributes, {
+      tableName: 'users',
+      timestamps: false,
+    })
+  : {
+      isMockModel: true,
+      tableName: 'users',
+      rawAttributes: userAttributes,
+    };
 
 module.exports = User;
